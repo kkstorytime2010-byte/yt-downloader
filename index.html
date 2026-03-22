@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>YT Downloader + Education</title>
+  <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:      #0c0c0f;
+      --surface: #141418;
+      --border:  rgba(255,255,255,0.08);
+      --red:     #ff2d2d;
+      --blue:    #3b82f6;
+      --green:   #22c55e;
+      --yellow:  #f59e0b;
+      --text:    #f1f1f1;
+      --muted:   rgba(255,255,255,0.4);
+    }
+    body { background: var(--bg); color: var(--text); font-family: 'Outfit', sans-serif; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* ── HEADER ── */
+    header { padding: 18px 32px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+    .logo { font-family: 'Bebas Neue', sans-serif; font-size: 1.8rem; letter-spacing: 2px; }
+    .logo span { color: var(--red); }
+    .badge { font-size: 0.72rem; font-weight: 500; color: var(--muted); border: 1px solid var(--border); padding: 4px 12px; border-radius: 99px; letter-spacing: 1px; text-transform: uppercase; }
+
+    /* ── TABS ── */
+    .tabs { display: flex; gap: 0; border-bottom: 1px solid var(--border); padding: 0 32px; }
+    .tab { padding: 14px 28px; cursor: pointer; font-size: 0.95rem; font-weight: 500; color: var(--muted); border-bottom: 2px solid transparent; transition: color .2s, border-color .2s; }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--text); border-bottom-color: var(--red); }
+    .tab .tab-icon { margin-right: 8px; }
+
+    /* ── PAGES ── */
+    .page { display: none; flex: 1; }
+    .page.active { display: flex; flex-direction: column; }
+
+    /* ── HERO ── */
+    .hero { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 60px 20px 40px; text-align: center; }
+    .hero h1 { font-family: 'Bebas Neue', sans-serif; font-size: clamp(3.5rem, 10vw, 7rem); line-height: 0.95; letter-spacing: 3px; margin-bottom: 16px; }
+    .hero h1 .red { color: var(--red); }
+    .hero h1 .blue { color: var(--blue); }
+    .hero h1 .yellow { color: var(--yellow); }
+    .hero p { color: var(--muted); font-size: 1.05rem; font-weight: 300; margin-bottom: 40px; }
+
+    /* ── INPUT ROW ── */
+    .search-wrap { width: 100%; max-width: 680px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .search-wrap input { flex: 1; min-width: 200px; background: var(--surface); border: 1.5px solid var(--border); color: var(--text); font-family: 'Outfit', sans-serif; font-size: 0.95rem; padding: 15px 20px; border-radius: 12px; outline: none; transition: border-color .2s, box-shadow .2s; }
+    .search-wrap input::placeholder { color: var(--muted); }
+    .search-wrap input:focus { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+    .btn { font-family: 'Outfit', sans-serif; font-weight: 600; font-size: 0.95rem; padding: 15px 28px; border: none; border-radius: 12px; cursor: pointer; white-space: nowrap; transition: background .2s, transform .15s, box-shadow .2s; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn:active { transform: translateY(0); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .btn-red  { background: var(--red);  color: #fff; }
+    .btn-red:hover  { background: #e01f1f; box-shadow: 0 8px 24px rgba(255,45,45,0.35); }
+    .btn-yellow { background: var(--yellow); color: #000; }
+    .btn-yellow:hover { background: #d97706; box-shadow: 0 8px 24px rgba(245,158,11,0.35); }
+
+    /* ── STATUS ── */
+    .status { margin-top: 20px; min-height: 28px; font-size: 0.9rem; display: flex; align-items: center; gap: 10px; }
+    .spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.15); border-top-color: var(--blue); border-radius: 50%; animation: spin .65s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── RESULT CARD (Download) ── */
+    .result-card { display: none; width: 100%; max-width: 680px; margin-top: 32px; background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; animation: fadeUp .35s ease both; }
+    @keyframes fadeUp { from { opacity:0; transform: translateY(14px); } to { opacity:1; transform: translateY(0); } }
+    .video-meta { display: flex; gap: 16px; padding: 20px 20px 0; align-items: flex-start; }
+    .video-meta img { width: 130px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+    .video-meta h3 { font-size: 1rem; font-weight: 600; line-height: 1.4; margin-bottom: 6px; }
+    .video-meta .sub { font-size: 0.82rem; color: var(--muted); }
+    .formats-label { padding: 20px 20px 10px; font-size: 0.72rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 1.5px; }
+    .formats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; padding: 0 20px 20px; }
+    .fmt-btn { background: rgba(255,255,255,0.05); border: 1px solid var(--border); color: var(--text); font-family: 'Outfit', sans-serif; padding: 14px 10px; border-radius: 12px; cursor: pointer; text-align: center; transition: all .18s; font-size: 0.88rem; }
+    .fmt-btn:hover { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.4); transform: translateY(-2px); }
+    .fmt-btn.audio { background: rgba(255,45,45,0.06); border-color: rgba(255,45,45,0.2); }
+    .fmt-btn.audio:hover { background: rgba(255,45,45,0.18); border-color: rgba(255,45,45,0.45); }
+    .fmt-btn .qlabel { font-size: 1rem; font-weight: 600; display: block; margin-bottom: 3px; }
+    .fmt-btn .qsub { font-size: 0.75rem; color: var(--muted); display: block; }
+
+    /* ── EDUCATION NOTES ── */
+    .notes-output { display: none; width: 100%; max-width: 780px; margin-top: 32px; animation: fadeUp .35s ease both; }
+
+    /* Note style tabs */
+    .note-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; justify-content: center; }
+    .note-tab { background: var(--surface); border: 1px solid var(--border); color: var(--muted); font-family: 'Outfit', sans-serif; font-size: 0.85rem; font-weight: 500; padding: 8px 18px; border-radius: 99px; cursor: pointer; transition: all .18s; }
+    .note-tab:hover { color: var(--text); border-color: rgba(255,255,255,0.2); }
+    .note-tab.active { background: var(--yellow); color: #000; border-color: var(--yellow); }
+
+    /* Notes content box */
+    .notes-box { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; padding: 32px; line-height: 1.8; font-size: 0.95rem; }
+    .notes-box h2 { font-family: 'Bebas Neue', sans-serif; font-size: 1.6rem; letter-spacing: 1px; color: var(--yellow); margin: 24px 0 12px; }
+    .notes-box h2:first-child { margin-top: 0; }
+    .notes-box h3 { font-size: 1rem; font-weight: 600; color: var(--blue); margin: 16px 0 8px; }
+    .notes-box p { color: rgba(255,255,255,0.8); margin-bottom: 10px; }
+    .notes-box ul { padding-left: 20px; margin-bottom: 10px; }
+    .notes-box ul li { color: rgba(255,255,255,0.8); margin-bottom: 6px; }
+    .notes-box strong { color: var(--text); }
+
+    /* Download notes btn */
+    .notes-actions { display: flex; gap: 10px; margin-top: 16px; justify-content: flex-end; }
+    .btn-small { font-family: 'Outfit', sans-serif; font-weight: 500; font-size: 0.85rem; padding: 10px 20px; border: none; border-radius: 10px; cursor: pointer; transition: all .18s; }
+    .btn-copy { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid var(--border); }
+    .btn-copy:hover { background: rgba(255,255,255,0.15); }
+    .btn-download-notes { background: var(--green); color: #000; font-weight: 600; }
+    .btn-download-notes:hover { background: #16a34a; transform: translateY(-1px); }
+
+    /* ── STEPS ── */
+    .steps { padding: 60px 20px; text-align: center; }
+    .steps h2 { font-family: 'Bebas Neue', sans-serif; font-size: 2.4rem; letter-spacing: 2px; margin-bottom: 32px; color: var(--muted); }
+    .steps-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; max-width: 680px; margin: 0 auto; }
+    .step { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 28px 20px; transition: border-color .2s, transform .2s; }
+    .step:hover { border-color: rgba(255,255,255,0.18); transform: translateY(-3px); }
+    .step-icon { font-size: 2rem; margin-bottom: 12px; }
+    .step p { font-size: 0.9rem; color: var(--muted); line-height: 1.5; }
+    .step strong { color: var(--text); display: block; margin-bottom: 4px; }
+
+    /* ── FOOTER ── */
+    footer { border-top: 1px solid var(--border); padding: 20px; text-align: center; font-size: 0.78rem; color: var(--muted); }
+
+    .err  { color: #f87171; }
+    .ok   { color: var(--green); }
+    .warn { color: var(--yellow); }
+
+    @media (max-width: 520px) {
+      .video-meta { flex-direction: column; }
+      .video-meta img { width: 100%; }
+      .tabs { padding: 0 16px; }
+      .tab { padding: 14px 16px; font-size: 0.85rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo"><span>YT</span> Downloader</div>
+    <span class="badge">Free &amp; Fast</span>
+  </header>
+
+  <!-- TABS -->
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('download')">
+      <span class="tab-icon">⬇️</span> Download
+    </div>
+    <div class="tab" onclick="switchTab('education')">
+      <span class="tab-icon">🎓</span> Education
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- DOWNLOAD PAGE                              -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="page active" id="page-download">
+    <main class="hero">
+      <h1>DOWNLOAD<br><span class="red">YOUTUBE</span><br><span class="blue">VIDEOS</span></h1>
+      <p>Paste a link · Pick quality · Save instantly</p>
+      <div class="search-wrap">
+        <input id="dlUrl" type="text" placeholder="https://youtu.be/... or https://www.youtube.com/watch?v=..."/>
+        <button class="btn btn-red" onclick="fetchInfo()">Get Formats</button>
+      </div>
+      <div class="status" id="dlStatus"></div>
+
+      <!-- Result card -->
+      <div class="result-card" id="dlResult">
+        <div class="video-meta" id="dlMeta"></div>
+        <div class="formats-label">Choose Format &amp; Quality</div>
+        <div class="formats-grid" id="dlFormats"></div>
+      </div>
+    </main>
+
+    <section class="steps">
+      <h2>How It Works</h2>
+      <div class="steps-grid">
+        <div class="step"><div class="step-icon">🔗</div><p><strong>Paste Link</strong>Any YouTube URL works</p></div>
+        <div class="step"><div class="step-icon">🎯</div><p><strong>Pick Quality</strong>From 240p up to 8K</p></div>
+        <div class="step"><div class="step-icon">⬇️</div><p><strong>Download</strong>Saved to your device</p></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ══════════════════════════════════════════ -->
+  <!-- EDUCATION PAGE                             -->
+  <!-- ══════════════════════════════════════════ -->
+  <div class="page" id="page-education">
+    <main class="hero">
+      <h1>TURN VIDEOS<br>INTO<br><span class="yellow">SMART NOTES</span></h1>
+      <p>Paste any YouTube lecture, tutorial or documentary · Get instant study notes</p>
+
+      <div class="search-wrap">
+        <input id="eduUrl" type="text" placeholder="Paste YouTube video link here..."/>
+        <button class="btn btn-yellow" id="notesBtn" onclick="generateNotes()">Generate Notes</button>
+      </div>
+      <div class="status" id="eduStatus"></div>
+
+      <!-- Notes output -->
+      <div class="notes-output" id="notesOutput">
+
+        <!-- Note style selector -->
+        <div class="note-tabs">
+          <button class="note-tab active" onclick="showNoteSection('all')">📋 All</button>
+          <button class="note-tab" onclick="showNoteSection('bullets')">📝 Bullet Points</button>
+          <button class="note-tab" onclick="showNoteSection('detailed')">📚 Detailed Notes</button>
+          <button class="note-tab" onclick="showNoteSection('qa')">❓ Q&amp;A</button>
+        </div>
+
+        <div class="notes-box" id="notesBox"></div>
+
+        <div class="notes-actions">
+          <button class="btn-small btn-copy" onclick="copyNotes()">📋 Copy Notes</button>
+          <button class="btn-small btn-download-notes" onclick="downloadNotes()">⬇️ Download as .txt</button>
+        </div>
+      </div>
+    </main>
+
+    <section class="steps">
+      <h2>How Education Works</h2>
+      <div class="steps-grid">
+        <div class="step"><div class="step-icon">🔗</div><p><strong>Paste Link</strong>Any YouTube video with captions</p></div>
+        <div class="step"><div class="step-icon">🤖</div><p><strong>AI Reads It</strong>Claude AI reads the subtitles</p></div>
+        <div class="step"><div class="step-icon">📚</div><p><strong>Get Notes</strong>Bullet points, detailed notes &amp; Q&amp;A</p></div>
+      </div>
+    </section>
+  </div>
+
+  <footer>© 2026 YT Downloader · For personal &amp; educational use only</footer>
+
+  <script>
+    const BACKEND = 'http://localhost:3001';
+
+    // ── Tab switching ──────────────────────────────────────────
+    function switchTab(tab) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      event.target.closest('.tab').classList.add('active');
+      document.getElementById(`page-${tab}`).classList.add('active');
+    }
+
+    function setStatus(id, html) {
+      document.getElementById(id).innerHTML = html;
+    }
+
+    function fmtDuration(sec) {
+      if (!sec) return '';
+      const h = Math.floor(sec / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = (sec % 60).toString().padStart(2, '0');
+      return h > 0 ? `${h}:${m.toString().padStart(2,'0')}:${s}` : `${m}:${s}`;
+    }
+
+    // ── DOWNLOAD ───────────────────────────────────────────────
+    async function fetchInfo() {
+      const url = document.getElementById('dlUrl').value.trim();
+      if (!url) { setStatus('dlStatus', '<span class="err">⚠ Please paste a YouTube URL</span>'); return; }
+
+      document.getElementById('dlResult').style.display = 'none';
+      setStatus('dlStatus', '<span class="spinner"></span><span>Fetching video info…</span>');
+
+      try {
+        const res  = await fetch(`${BACKEND}/api/info`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Server error');
+
+        document.getElementById('dlMeta').innerHTML = `
+          <img src="${data.thumbnail}" alt="thumb" onerror="this.style.display='none'">
+          <div class="info">
+            <h3>${data.title}</h3>
+            <div class="sub">${data.uploader} · ${fmtDuration(data.duration)}</div>
+          </div>`;
+
+        const grid = document.getElementById('dlFormats');
+        grid.innerHTML = '';
+        data.formats.forEach(f => {
+          const btn = document.createElement('button');
+          btn.className = `fmt-btn ${f.type === 'audio' ? 'audio' : ''}`;
+          btn.innerHTML = `<span class="qlabel">${f.type === 'audio' ? '🎵' : '🎬'} ${f.quality}</span><span class="qsub">${f.type === 'audio' ? 'MP3' : 'MP4'} · ${f.approxSize}</span>`;
+          btn.onclick = () => startDownload(url, f, data.title);
+          grid.appendChild(btn);
+        });
+
+        document.getElementById('dlResult').style.display = 'block';
+        setStatus('dlStatus', '<span class="ok">✓ Video found — choose a format below</span>');
+        document.getElementById('dlResult').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      } catch (err) {
+        setStatus('dlStatus', `<span class="err">⚠ ${err.message}</span>`);
+      }
+    }
+
+    function startDownload(videoUrl, format, title) {
+      const dlUrl = `${BACKEND}/api/download?url=${encodeURIComponent(videoUrl)}&itag=${encodeURIComponent(format.itag)}&title=${encodeURIComponent(title)}&type=${format.type}`;
+      setStatus('dlStatus', `<span class="ok">⬇ Downloading ${format.quality}… check your Downloads folder</span>`);
+      window.location.href = dlUrl;
+    }
+
+    document.getElementById('dlUrl').addEventListener('keydown', e => { if (e.key === 'Enter') fetchInfo(); });
+
+    // ── EDUCATION ──────────────────────────────────────────────
+    let fullNotesText = '';
+    let allSections   = { bullets: '', detailed: '', qa: '' };
+
+    async function generateNotes() {
+      const url = document.getElementById('eduUrl').value.trim();
+      if (!url) { setStatus('eduStatus', '<span class="err">⚠ Please paste a YouTube URL</span>'); return; }
+
+      const btn = document.getElementById('notesBtn');
+      btn.disabled = true;
+      document.getElementById('notesOutput').style.display = 'none';
+      setStatus('eduStatus', '<span class="spinner"></span><span>Downloading subtitles &amp; generating notes with AI… this may take 30-60 seconds ⏳</span>');
+
+      try {
+        const res  = await fetch(`${BACKEND}/api/notes`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ url }) });
+        const data = await res.json();
+        if (!res.ok || data.error) throw new Error(data.error || 'Server error');
+
+        fullNotesText = data.notes;
+
+        // Parse sections
+        parseSections(data.notes);
+
+        // Show all by default
+        showNoteSection('all');
+
+        document.getElementById('notesOutput').style.display = 'block';
+        setStatus('eduStatus', '<span class="ok">✓ Notes generated successfully!</span>');
+        document.getElementById('notesOutput').scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+      } catch (err) {
+        setStatus('eduStatus', `<span class="err">⚠ ${err.message}</span>`);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function parseSections(text) {
+      // Split by section headers
+      const bulletMatch  = text.match(/##\s*📝[^\n]*\n([\s\S]*?)(?=##\s*📚|$)/i);
+      const detailMatch  = text.match(/##\s*📚[^\n]*\n([\s\S]*?)(?=##\s*❓|$)/i);
+      const qaMatch      = text.match(/##\s*❓[^\n]*\n([\s\S]*?)$/i);
+
+      allSections.bullets  = bulletMatch  ? bulletMatch[1].trim()  : text;
+      allSections.detailed = detailMatch  ? detailMatch[1].trim()  : text;
+      allSections.qa       = qaMatch      ? qaMatch[1].trim()      : text;
+    }
+
+    function showNoteSection(section) {
+      // Update tab styles
+      document.querySelectorAll('.note-tab').forEach(t => t.classList.remove('active'));
+      event && event.target && event.target.classList.add('active');
+
+      const box = document.getElementById('notesBox');
+
+      let content = '';
+      if (section === 'all') {
+        content = fullNotesText;
+        document.querySelectorAll('.note-tab')[0].classList.add('active');
+      } else if (section === 'bullets') {
+        content = '## 📝 BULLET POINT SUMMARY\n' + allSections.bullets;
+      } else if (section === 'detailed') {
+        content = '## 📚 DETAILED NOTES\n' + allSections.detailed;
+      } else if (section === 'qa') {
+        content = '## ❓ Q&A FORMAT\n' + allSections.qa;
+      }
+
+      // Convert markdown-ish text to HTML
+      box.innerHTML = markdownToHtml(content);
+    }
+
+    function markdownToHtml(text) {
+      return text
+        .replace(/## (.*)/g, '<h2>$1</h2>')
+        .replace(/### (.*)/g, '<h3>$1</h3>')
+        .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+        .replace(/^- (.*)/gm, '<li>$1</li>')
+        .replace(/(<li>.*<\/li>)/gs, '<ul>$1</ul>')
+        .replace(/^Q: (.*)/gm, '<p><strong style="color:#f59e0b">Q: $1</strong></p>')
+        .replace(/^A: (.*)/gm, '<p style="margin-left:16px;color:rgba(255,255,255,0.8)">A: $1</p>')
+        .replace(/\n\n/g, '<br>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function copyNotes() {
+      navigator.clipboard.writeText(fullNotesText).then(() => {
+        const btn = document.querySelector('.btn-copy');
+        btn.textContent = '✅ Copied!';
+        setTimeout(() => btn.textContent = '📋 Copy Notes', 2000);
+      });
+    }
+
+    function downloadNotes() {
+      const blob = new Blob([fullNotesText], { type: 'text/plain' });
+      const a    = document.createElement('a');
+      a.href     = URL.createObjectURL(blob);
+      a.download = 'study-notes.txt';
+      a.click();
+    }
+
+    document.getElementById('eduUrl').addEventListener('keydown', e => { if (e.key === 'Enter') generateNotes(); });
+  </script>
+
+</body>
+</html>
